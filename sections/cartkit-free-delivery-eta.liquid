@@ -1,0 +1,115 @@
+{% comment %}
+  ZeroApp CartKit — Free Standalone Dispatch Cutoff & Delivery ETA Section (OS 2.0)
+  Zero external dependencies, zero app scripts, skips weekends automatically.
+  Full 7-section kit (Progress Cart Drawer, Tiered Bundles, Sticky ATC & more):
+  https://zeroappcartkit.com
+{% endcomment %}
+
+<style>
+  .ckf-eta {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 12px 14px;
+    margin: 12px 0;
+    border-radius: 10px;
+    border: 1px solid {{ section.settings.border_color }};
+    background: {{ section.settings.bg_color }};
+    color: {{ section.settings.text_color }};
+    font-size: 14px;
+    line-height: 1.45;
+  }
+  .ckf-eta-dot {
+    width: 9px;
+    height: 9px;
+    border-radius: 999px;
+    background: {{ section.settings.accent_color }};
+    flex-shrink: 0;
+    box-shadow: 0 0 0 4px rgba(15, 118, 110, 0.16);
+  }
+  .ckf-eta strong { font-weight: 700; }
+</style>
+
+<div
+  class="ckf-eta"
+  data-ckf-eta
+  data-cutoff-hour="{{ section.settings.cutoff_hour }}"
+  data-min-days="{{ section.settings.min_days }}"
+  data-max-days="{{ section.settings.max_days }}"
+>
+  <span class="ckf-eta-dot" aria-hidden="true"></span>
+  <span data-ckf-eta-text>{{ section.settings.fallback_text }}</span>
+</div>
+
+<script>
+  (function () {
+    function addBizDays(startDate, days) {
+      var d = new Date(startDate.getTime());
+      var added = 0;
+      while (added < days) {
+        d.setDate(d.getDate() + 1);
+        var day = d.getDay();
+        if (day !== 0 && day !== 6) added++;
+      }
+      return d;
+    }
+
+    function fmtDate(d) {
+      return d.toLocaleDateString(undefined, { weekday: "short", month: "short", day: "numeric" });
+    }
+
+    function initEta(el) {
+      var textEl = el.querySelector("[data-ckf-eta-text]");
+      if (!textEl) return;
+      var cutoff = parseInt(el.getAttribute("data-cutoff-hour") || "15", 10);
+      var minDays = parseInt(el.getAttribute("data-min-days") || "2", 10);
+      var maxDays = parseInt(el.getAttribute("data-max-days") || "4", 10);
+
+      function render() {
+        var now = new Date();
+        var target = new Date(now.getTime());
+        target.setHours(cutoff, 0, 0, 0);
+
+        var shipBase = new Date(now.getTime());
+        var isWeekend = now.getDay() === 0 || now.getDay() === 6;
+        if (isWeekend || now >= target) {
+          shipBase = addBizDays(now, 1);
+          target = new Date(shipBase.getTime());
+          target.setHours(cutoff, 0, 0, 0);
+        }
+
+        var diffMs = Math.max(0, target.getTime() - now.getTime());
+        var hrs = Math.floor(diffMs / 3600000);
+        var mins = Math.floor((diffMs % 3600000) / 60000);
+        var minDeliv = addBizDays(shipBase, minDays);
+        var maxDeliv = addBizDays(shipBase, maxDays);
+
+        textEl.innerHTML =
+          "Order within <strong>" + hrs + "h " + mins + "m</strong> for priority dispatch &mdash; Est. delivery <strong>" +
+          fmtDate(minDeliv) + " &ndash; " + fmtDate(maxDeliv) + "</strong>";
+      }
+
+      render();
+      setInterval(render, 60000);
+    }
+
+    document.querySelectorAll("[data-ckf-eta]").forEach(initEta);
+  })();
+</script>
+
+{% schema %}
+{
+  "name": "Free Delivery ETA",
+  "settings": [
+    { "type": "range", "id": "cutoff_hour", "label": "Daily Dispatch Cutoff Hour (24h)", "min": 8, "max": 20, "step": 1, "default": 15 },
+    { "type": "range", "id": "min_days", "label": "Minimum Business Days", "min": 1, "max": 7, "step": 1, "default": 2 },
+    { "type": "range", "id": "max_days", "label": "Maximum Business Days", "min": 2, "max": 14, "step": 1, "default": 4 },
+    { "type": "text", "id": "fallback_text", "label": "Fallback ETA Text", "default": "Ships same or next business day (2-4 business days delivery)" },
+    { "type": "color", "id": "bg_color", "label": "Background Color", "default": "#f0fdfa" },
+    { "type": "color", "id": "border_color", "label": "Border Color", "default": "#99f6e4" },
+    { "type": "color", "id": "text_color", "label": "Text Color", "default": "#134e4a" },
+    { "type": "color", "id": "accent_color", "label": "Pulse Dot Color", "default": "#0f766e" }
+  ],
+  "presets": [{ "name": "Free Delivery ETA" }]
+}
+{% endschema %}
